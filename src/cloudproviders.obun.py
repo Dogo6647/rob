@@ -3,7 +3,7 @@
 
 _DEFAULT_CLOUD_MODELS = {
     "ollama": "gemma4:31b",
-    "groq": "qwen/qwen3.8-27b",
+    "groq": "openai/gpt-oss-20b",
     "pollinations": "meta/llama-3.3-70b-instruct",
 }
 
