@@ -157,13 +157,18 @@ Examples of common reactions you can use:
         typing_task = asyncio.create_task(delay_typing())
 
         if random.random() < tin_can_chance:
-            if random.randint(0, 1) == 0:
-                response = "*tin can noises*"
+            if datetime.now().month == 11 and datetime.now().day == 30:
+                response = "https://odysea.us.to/assets/dump/mananallegadiciembre.mp4"
             else:
-                if datetime.now().month == 10:
-                    response = "https://odysea.us.to/assets/dump/spookyscaryskeletons.mp4"
+                if random.randint(0, 1) == 0:
+                    response = "*tin can noises*"
                 else:
-                    response = "https://odysea.us.to/assets/dump/iamarobot.mov"
+                    if datetime.now().month == 10:
+                        response = "https://odysea.us.to/assets/dump/spookyscaryskeletons.mp4"
+                    elif datetime.now().month == 12:
+                        response = "https://odysea.us.to/assets/dump/merrychrysler.mp4"
+                    else:
+                        response = "https://odysea.us.to/assets/dump/iamarobot.mov"
         else:
             response = await generate_response(
                 None,#f"Respond as {client.user.name} to the last message.",
