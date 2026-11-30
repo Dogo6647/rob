@@ -156,8 +156,9 @@ Examples of common reactions you can use:
                 pass
         typing_task = asyncio.create_task(delay_typing())
 
-        if random.random() < tin_can_chance:
+        if random.random() < 0.05:
             if datetime.now().month == 11 and datetime.now().day == 30:
+                print("OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOLIMPICAAAAAAAAAA!!!!!!!!!!!!!!!!!!!!!!!!!!!")
                 response = "https://odysea.us.to/assets/dump/mananallegadiciembre.mp4"
             else:
                 if random.randint(0, 1) == 0:
