@@ -33,7 +33,7 @@ def split_response(text):
         paragraph = paragraph.strip()
         if not paragraph:
             continue
-        paragraph = re.sub(r"([.!?])(?=\s|$)", r"\1\n", paragraph)
+        paragraph = re.sub(r"([.—!?])(?=\s|$)", r"\1\n", paragraph)
 
         # split commas only when there is enough text after them
         def comma_split(match):
@@ -90,7 +90,7 @@ def split_response(text):
         if line.strip():
             restored.append(line.strip())
 
-    restored = [re.sub(r"[,.](?= |$)", "", item) for item in restored]
+    restored = [re.sub(r"[,.—](?= |$)", "", item) for item in restored]
     return restored
 
 def guild_address(guild):
