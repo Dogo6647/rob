@@ -69,12 +69,22 @@ statuses = [
     None, None, None, None, None, None, None, None, None, None, None, None, None, None, None, None
 ]
 
+_ai_unavailable = False
+async def set_ai_unavailable(unavailable):
+    global _ai_unavailable
+    if _ai_unavailable == unavailable:
+        return
+    _ai_unavailable = unavailable
+    status = discord.Status.do_not_disturb if unavailable else discord.Status.online
+    try:
+        await client.change_presence(activity=current_status, status=status)
+    except Exception as e:
+        print(f":: [WARN] Failed to update presence: {e}")
+
 @tasks.loop(minutes=5)
 async def change_status():
     global current_status
     current_status = random.choice(statuses)
-    if current_status is None:
-        await client.change_presence(activity=None)
-    else:
-        await client.change_presence(activity=current_status)
+    status = discord.Status.do_not_disturb if _ai_unavailable else discord.Status.online
+    await client.change_presence(activity=current_status, status=status)
     print(f"Changed status to: {current_status.name if current_status else 'nothing'}")

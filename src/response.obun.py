@@ -68,8 +68,31 @@ def compact_history(messages):
             compacted.append({"role": role, "content": content})
     return compacted
 
+errmsgs = [
+    "gimme a sec i have other servers to talk to",
+    "just a sec pls",
+    "hold on",
+    "lemme look that up",
+    "hold on im hungry *chip bag noises*",
+    "maybe",
+    "yes",
+    "yeahhhh :D",
+    "no",
+    ":) shut up",
+    "whar :)",
+    "what",
+    "idk what your talkin abt :3",
+    "ig :P",
+    "idk :P"
+]
+async def _unavailable_response(error_detail=None):
+    error_detail = error_detail or "no status code"
+    await set_ai_unavailable(True)
+    await _notify_owner(f"hey there seems to be smth wrong with response generation\n```\n{error_detail}\n```\njs wanted to let u know. pls fix when you get the chance? :)")
+    return random.choice(errmsgs)
+
 # //////// RESPONSE GENERATION ////////
-async def _generate_response(prompt, history, model="llama-3.1-8b-instant", config=load_config("userland"), where="a server", vc=False):
+async def _generate_response(prompt, history, model="llama-3.1-8b-instant", config=load_config("userland"), where="a server", vc=False, prev_status=None, prev_reason=None):
     global current_status, _last_model_used
     if config.get("dumb") == "downgrade":
         dumb = True
@@ -181,18 +204,20 @@ You're {client.user.name}. You're not here to be helpful, professional, or enter
                 attempts = [{"name": "default", "url": url, "key": key,
                     "model": os.getenv("LLM_MODEL", model)}]
 
+    last_status = prev_status
+    last_reason = prev_reason
+    last_exception = None
+    last_body = None
+    last_provider = None
+
     if not attempts:
         # fall back to local if no providers available
         if not dumb and prompt != "":
             rw_dumb = config.copy()
             rw_dumb["dumb"] = True
-            return {"_downgrade": {"prompt": prompt, "history": history, "config": rw_dumb, "where": where, "vc": vc}}
-        return "i am dead :P\ntry checking your config or messaging me later"
-
-    last_status = None
-    last_reason = None
-    last_body = None
-    last_provider = None
+            return {"_downgrade": {"prompt": prompt, "history": history, "config": rw_dumb, "where": where, "vc": vc,
+                "prev_status": last_status, "prev_reason": last_reason}}
+        return await _unavailable_response()
 
     #print(f":: Generating response for: {prompt}") # debug, should not normally enable
     #print(f":: Message history dump: {history}") # debug, should not normally enable
@@ -232,6 +257,7 @@ You're {client.user.name}. You're not here to be helpful, professional, or enter
 
                     last_status = resp.status
                     last_reason = resp.reason
+                    last_exception = None
 
                     if resp.status == 200:
                         data = await resp.json()
@@ -266,6 +292,7 @@ You're {client.user.name}. You're not here to be helpful, professional, or enter
                         msgcontent = msgcontent[:2000]
                         if not (dumb and not downgraded):
                             _last_model_used = provider_model
+                        await set_ai_unavailable(False)
                         return msgcontent
                     else:
                         last_body = await resp.text()
@@ -275,55 +302,24 @@ You're {client.user.name}. You're not here to be helpful, professional, or enter
                         # try next provider
                         continue
             except Exception as e:
-                last_status = None
-                last_reason = None
-                last_body = str(e)
-                print(f":: [ERROR] Provider {provider_name} failed: {e}")
+                last_exception = str(e) or type(e).__name__
+                last_body = last_exception
+                print(f":: [ERROR] Provider {provider_name} failed: {last_exception}")
                 continue
 
-    errmsgs = [
-        "gimme a sec i have other servers to talk to",
-        "just a sec pls",
-        "hold on",
-        "lemme look that up",
-        "hold on im hungry *chip bag noises*",
-        "maybe",
-        "yes",
-        "yeahhhh :D",
-        "no",
-        ":) shut up",
-        "whar :)",
-        "what",
-        "idk what your talkin abt :3",
-        "ig :P",
-        "idk :P"
-    ]
+    if not dumb and prompt != "":
+        print(":: [WARN] All cloud providers failed, retrying with local model...")
+        rw_dumb = config.copy()
+        rw_dumb["dumb"] = "downgrade"
+        return {"_downgrade": {"prompt": prompt, "history": history, "config": rw_dumb, "where": where, "vc": vc,
+            "prev_status": last_status, "prev_reason": last_reason}}
 
-    if last_status == 429 or last_status == 402:
-        if not dumb and prompt != "":
-            print(":: [WARN] All cloud providers failed/rate limited, retrying with local model...")
-            rw_dumb = config.copy()
-            rw_dumb["dumb"] = True
-            return {"_downgrade": {"prompt": prompt, "history": history, "config": rw_dumb, "where": where, "vc": vc}}
-        return random.choice(errmsgs)
-    elif last_status == 413:
-        return "bro sent me the entire internet"
-    elif last_status == 500:
-        return "im having an amazing digital headache rn pls message me later -_-"
-    elif last_status in (400, 401, 403, 404):
-        return f"i need an update to keep working :(\npls contact the one who maintains me (its in my bio)\n-# 😵 error reason **{last_status} {last_reason}**"
-    elif last_status in (408, 504):
-        return "uuuuhhhhhhhhhhhhhhhhhhh... idk :P"
-    elif last_status is not None:
-        return f"i am dead :P\ntry checking your config or messaging me later\n-# 😵 error reason **{last_status} {last_reason}**"
-    else:
-        if not dumb and prompt != "":
-            print(":: [WARN] All cloud providers failed, retrying with local model...")
-            rw_dumb = config.copy()
-            rw_dumb["dumb"] = "downgrade"
-            return {"_downgrade": {"prompt": prompt, "history": history, "config": rw_dumb, "where": where, "vc": vc}}
-        return random.choice(errmsgs)
-        #return f"i am dead :P\ntry checking your config or messaging me later\n-# 😵 error reason **{last_body}**"
+    # Every provider failed and the local fallback did too (or is unavailable).
+    if last_exception:
+        return await _unavailable_response(last_exception)
+    if last_status is not None:
+        return await _unavailable_response(f"{last_status} {last_reason}".strip())
+    return await _unavailable_response()
 
 async def cloud_worker():
     while True:

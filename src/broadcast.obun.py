@@ -38,3 +38,15 @@ async def broadcast():
         f.write("[sent]\n" + raw)
 
     print(":: Changelog marked as sent.")
+
+
+async def _notify_owner(info):
+    if not OWNER_ID:
+        return
+    try:
+        owner = client.get_user(int(OWNER_ID))
+        if owner is None:
+            owner = await client.fetch_user(int(OWNER_ID))
+        await owner.send(info)
+    except Exception as e:
+        print(f":: [WARN] Failed to notify owner: {e}")
